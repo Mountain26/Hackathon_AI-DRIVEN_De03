@@ -65,9 +65,9 @@ Ghi các ca: MEMBER huỷ báo trước 1–2 ngày, huỷ đúng ngày tập, b
 
 | STT | Đoạn mã lỗi | Hậu quả khi chạy thật (ví dụ bằng dữ liệu mẫu) | Cách sửa đúng |
 |---|---|---|---|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
+| 1 | checkInBooking gộp booking == null với sai trạng thái | #99999 chưa tồn tại trả 409 | Dùng findBooking trả 404 trước khi kiểm trạng thái |
+| 2 | findByTrainerIdAndSessionDate xét cả CANCELLED | Đổi #7 sang 26/12 lúc 18:00 bị #6 đã huỷ chặn | Lọc BOOKED và CHECKED_IN, bỏ chính buổi đang đổi |
+| 3 | Math.round(price * percent / 100 / 1000) chia nguyên trước khi làm tròn | #8 đổi sang 07:00 mất phần lẻ 18,5 nghìn nên thu 18.000 thay vì 19.000 | Nhân bằng long, cộng 50.000 trước khi chia 100.000 rồi nhân 1.000 |
 
 ---
 
