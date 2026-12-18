@@ -1,8 +1,8 @@
 # PHIẾU NỘP BÀI – HACKATHON 01
 
 - **Mã đề:** 03
-- **Họ và tên:**
-- **Lớp:**
+- **Họ và tên:** Nguyễn Đình Sơn
+- **Lớp:** HN-CNTT2
 - **Link repository GitHub:** https://github.com/Mountain26/Hackathon_AI-DRIVEN_De03
 - **Hệ điều hành:** Windows
 - **Phiên bản Java, Node.js:** Microsoft OpenJDK 17.0.18, Node.js 22.18.0
