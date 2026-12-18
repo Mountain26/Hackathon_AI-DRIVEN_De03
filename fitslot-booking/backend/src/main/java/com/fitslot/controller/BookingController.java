@@ -50,4 +50,17 @@ public class BookingController {
     String newStartTime = request != null ? request.getNewStartTime() : null;
     return bookingService.rescheduleBooking(id, newDate, newStartTime);
   }
+
+  public record Cancellation(String cancelledBy) {}
+
+  @PostMapping("/{id}/cancel")
+  public Map<String, Booking> cancel(@PathVariable Long id,
+      @RequestBody(required = false) Cancellation request) {
+    return Map.of("booking", bookingService.cancel(id, request == null ? null : request.cancelledBy()));
+  }
+
+  @GetMapping("/report")
+  public List<BookingService.MonthlySummary> report(@RequestParam(required = false) String month) {
+    return bookingService.report(month);
+  }
 }

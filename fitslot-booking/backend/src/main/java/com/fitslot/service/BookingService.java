@@ -10,6 +10,10 @@ import com.fitslot.model.Trainer;
 import com.fitslot.repository.BookingRepository;
 import com.fitslot.repository.RescheduleLogRepository;
 import com.fitslot.repository.TrainerRepository;
+import com.fitslot.model.CancelledBy;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -243,5 +247,52 @@ public class BookingService {
 
     List<RescheduleLog> history = rescheduleLogRepository.findByBookingIdOrderByIdAsc(bookingId);
     return Map.of("booking", saved, "fee", fee, "history", history);
+  }
+
+  @Transactional
+  public Booking cancel(Long id, String side) {
+    Booking booking = findBooking(id);
+    if (booking.getStatus() != BookingStatus.BOOKED) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED sessions can be cancelled");
+    }
+    if (!"GYM".equals(side) && !"MEMBER".equals(side)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "cancelledBy must be MEMBER or GYM");
+    }
+    LocalDate today = getToday();
+    long days = ChronoUnit.DAYS.between(today, booking.getSessionDate());
+    boolean gym = "GYM".equals(side);
+    // A missed session is charged at the same rate as a same-day cancellation.
+    int percent = gym || days >= 3 ? 0 : days > 0 ? 30 : 50;
+    int fee = roundedFee(booking.getPrice(), percent);
+    booking.setCancelFee(fee);
+    booking.setRefundAmount(booking.getPrice() - fee + (gym ? booking.getRescheduleFee() : 0));
+    booking.setCancelledBy(CancelledBy.valueOf(side));
+    booking.setCancelledDate(today);
+    booking.setStatus(BookingStatus.CANCELLED);
+    return bookingRepository.save(booking);
+  }
+
+  public record MonthlySummary(ClassCategory category, int checkedIn, int cancelled, long revenue) {}
+
+  public List<MonthlySummary> report(String rawMonth) {
+    if (rawMonth == null || !rawMonth.matches("[0-9]{4}-(0[1-9]|1[0-2])")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "month must be YYYY-MM");
+    }
+    YearMonth month = YearMonth.parse(rawMonth);
+    List<Booking> bookings = bookingRepository.findBySessionDateBetween(
+        month.atDay(1), month.atEndOfMonth());
+    return Arrays.stream(ClassCategory.values()).map(category -> {
+      int checkedIn = 0;
+      int cancelled = 0;
+      long revenue = 0;
+      for (Booking booking : bookings) {
+        if (booking.getTrainer().getCategory() != category) continue;
+        if (booking.getStatus() == BookingStatus.CHECKED_IN) checkedIn++;
+        else if (booking.getStatus() == BookingStatus.CANCELLED) cancelled++;
+        else continue;
+        revenue += (long) booking.getPrice() + booking.getRescheduleFee() - booking.getRefundAmount();
+      }
+      return new MonthlySummary(category, checkedIn, cancelled, revenue);
+    }).toList();
   }
 }
