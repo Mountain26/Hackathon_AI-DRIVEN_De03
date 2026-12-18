@@ -21,12 +21,16 @@ async function check(path, expected, body) {
 
 console.log("4.1");
 const list = await check("", 200);
-assert.equal(list.bookings[0].id, 18);
-await check("?category=YOGA", 200);
-await check("?category=YOGA&status=BOOKED", 200);
+assert.deepEqual(list.bookings.map(b => b.id),
+  [18,17,16,22,20,13,15,14,11,1,3,12,4,10,2,8,5,6,9,7,19,21]);
+const yoga = await check("?category=YOGA", 200);
+assert.deepEqual(yoga.bookings.map(b => b.id), [18,13,1,12,8,9,21]);
+const reserved = await check("?category=YOGA&status=BOOKED", 200);
+assert.deepEqual(reserved.bookings.map(b => b.id), [1,8,9,21]);
 await check("?category=RUN", 400);
 for (const [id, status] of [[1,200],[1,409],[2,409],[99999,404]]) {
-  await check("/" + id + "/check-in", status, {});
+  const data = await check("/" + id + "/check-in", status, {});
+  if (status === 200) assert.equal(data.booking.status, "CHECKED_IN");
 }
 
 console.log("4.2");
@@ -39,7 +43,10 @@ await move(5,"2026-12-23","10:30",200,22000);
 await move(8,"2026-12-25","07:00",200,19000);
 await move(8,"2026-12-25","12:00",200,37000);
 await move(8,"2026-12-25","17:00",409);
-assert.equal((await check("/8",200)).history.length,2);
+const detail = await check("/8",200);
+assert.equal(detail.booking.rescheduleFee,56000);
+assert.deepEqual(detail.history.map(h => [h.oldStartTime, h.newStartTime, h.fee]),
+  [["19:00","07:00",19000],["07:00","12:00",37000]]);
 await move(7,"2026-12-26","18:00",200,53000);
 await move(19,"2026-12-29","16:30",200,50000);
 await move(19,"2026-12-29","17:00",200,75000);
@@ -59,8 +66,22 @@ for (const [id, cancelledBy, status, refund] of [
 }
 await check("/3/check-in",409,{});
 await move(4,"2026-12-25","09:00",409);
-await check("/report?month=2026-11",200);
-await check("/report?month=2026-12",200);
+async function report(month, expected) {
+  const rows = await check("/report?month=" + month,200);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(Object.fromEntries(rows.map(r =>
+    [r.category, [r.checkedIn, r.cancelled, r.revenue]])), expected);
+}
+await report("2026-11", {
+  YOGA:[1,0,150000], BOXING:[1,0,220000], FITNESS:[0,1,150000]
+});
+await report("2026-12", {
+  YOGA:[2,3,471000], BOXING:[0,2,191000], FITNESS:[3,3,960000]
+});
+await report("2027-01", {
+  YOGA:[0,0,0], BOXING:[0,0,0], FITNESS:[0,0,0]
+});
+await check("/2/cancel",400,{});
 await check("/report?month=2026-13",400);
 await check("/report",400);
 const booking = {trainerId: 4, memberName:"Test", sessionDate:"2026-12-23", startTime:"09:00"};
